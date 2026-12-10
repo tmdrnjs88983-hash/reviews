@@ -415,7 +415,15 @@
     load(no).then(function (d) { RENDER[type](root, d, el); el.setAttribute('data-rv-ready', '1'); })
       .catch(function (e) { el.setAttribute('data-rv-error', String(e && e.message || e)); });
   }
-  function init() { document.querySelectorAll('[data-rv]').forEach(mount); }
+  /* 스킨 안의 숫자 자리: <span data-rv-count></span>, <span data-rv-avg></span> */
+  function fillStats() {
+    document.querySelectorAll('[data-rv-count],[data-rv-avg]').forEach(function (el) {
+      if (el.__rv) return; el.__rv = true;
+      var no = productNo(el); if (!no) return;
+      load(no).then(function (d) { el.textContent = el.hasAttribute('data-rv-count') ? num(d.count) : d.avg.toFixed(1); }).catch(function () {});
+    });
+  }
+  function init() { document.querySelectorAll('[data-rv]').forEach(mount); fillStats(); }
   window.RV = { init: init, config: CFG };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
