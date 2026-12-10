@@ -10,7 +10,7 @@
 
   var script = document.currentScript;
   var CFG = {
-    base: '', mall: '', color: '#4BA4F8', perPage: 5,
+    base: '', mall: '', color: '#4BA4F8', perPage: 5, showDate: true,
     title: '리뷰', bestTitle: '복용후기', miniTitle: '베스트 포토리뷰', photoTitle: '고객님들의 포토 리뷰',
     writeUrl: '/board/product/write.html?board_no=4&product_no={no}&cate_no=0&display_group=0',
     boardUrl: '/board/product/list.html?board_no=4'
@@ -20,6 +20,10 @@
   if (script) {
     if (!CFG.mall && script.getAttribute('data-mall')) CFG.mall = script.getAttribute('data-mall');
     if (script.getAttribute('data-color')) CFG.color = script.getAttribute('data-color');
+    if (script.getAttribute('data-date') === 'off') CFG.showDate = false;
+    [['data-title', 'title'], ['data-title-best', 'bestTitle'], ['data-title-mini', 'miniTitle'], ['data-title-photo', 'photoTitle']].forEach(function (p) {
+      if (script.getAttribute(p[0])) CFG[p[1]] = script.getAttribute(p[0]);
+    });
     if (!CFG.base && script.src) CFG.base = script.src.replace(/[^\/]*(\?.*)?$/, '');
   }
 
@@ -41,6 +45,20 @@
   }
   function safeImg(u) { return /^https:\/\//.test(u || '') ? u : ''; }
   function fmtDate(d) { return (d || '').replace(/-/g, '.'); }
+  function who(r) { return CFG.showDate ? r.w + ' 님이 작성 | ' + fmtDate(r.d) : r.w; }
+  function srcLabel(s) { return /후기$/.test(s) ? s : s + ' 구매 후기'; }
+  /* 리뷰의 영상과 사진을 한 줄로: {v:영상주소, t:대표그림} 또는 {i:사진주소} */
+  function media(r) {
+    var m = [];
+    (r.v || []).forEach(function (x) { if (safeImg(x.u)) m.push({ v: x.u, t: safeImg(x.t) }); });
+    (r.f || []).forEach(function (u) { if (safeImg(u)) m.push({ i: u }); });
+    return m;
+  }
+  function hasMedia(r) { return !!((r.f && r.f.length) || (r.v && r.v.length)); }
+  function pic(m) {
+    if (m.i || m.t) return h('img', { src: m.i || m.t, loading: 'lazy', alt: '' });
+    return h('video', { src: m.v + '#t=0.1', preload: 'metadata', muted: 'muted', playsinline: 'playsinline' });
+  }
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   var STAR = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6l-5.9 3.1 1.2-6.6L2.5 9.5l6.6-.9z';
   function stars(value, size) {
@@ -89,15 +107,16 @@
     else if (mode === 'rating') cmp = function (a, b) { return (b.r - a.r) || byDate(a, b); };
     else cmp = function (a, b) {
       var pa = a.p || 1e9, pb = b.p || 1e9; if (pa !== pb) return pa - pb;
-      var fa = a.f ? 1 : 0, fb = b.f ? 1 : 0; if (fa !== fb) return fb - fa;
+      var fa = hasMedia(a) ? 1 : 0, fb = hasMedia(b) ? 1 : 0; if (fa !== fb) return fb - fa;
+      var va = a.v ? 1 : 0, vb = b.v ? 1 : 0; if (va !== vb) return vb - va;
       var la = a.c.length >= 30 ? 1 : 0, lb = b.c.length >= 30 ? 1 : 0; if (la !== lb) return lb - la;
       return byDate(a, b);
     };
     arr.sort(cmp);
-    if (photoFirst) arr = arr.filter(function (r) { return r.f; }).concat(arr.filter(function (r) { return !r.f; }));
+    if (photoFirst) arr = arr.filter(hasMedia).concat(arr.filter(function (r) { return !hasMedia(r); }));
     return arr;
   }
-  function photoReviews(d) { return sorted(d.reviews.filter(function (r) { return r.f; }), 'rec'); }
+  function photoReviews(d) { return sorted(d.reviews.filter(hasMedia), 'rec'); }
 
   /* ---------- 스타일 ---------- */
   var CSS = [
@@ -118,7 +137,10 @@
     '.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px}',
     '.strip::-webkit-scrollbar{display:none}',
     '.thumb{flex:none;position:relative;border-radius:8px;overflow:hidden;background:#f3f3f3;cursor:pointer;display:block}',
-    '.thumb img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}',
+    '.play{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);display:block}',
+    '.play:after{content:"";position:absolute;left:8px;top:6px;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent}',
+    '.card .ph{position:relative}.card .ph video{width:100%;height:100%;object-fit:cover;display:block}',
     '.mini .thumb{width:80px;height:80px}.mini .policy{margin-top:8px}',
     '.more-n{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:10px;padding:1px 6px}',
     /* best */
@@ -180,7 +202,7 @@
     '.box{background:#fff;border-radius:10px;max-width:920px;width:100%;max-height:90vh;overflow:hidden;display:flex;position:relative;color:#111;font-size:14px;line-height:1.55}',
     '.x{position:absolute;right:8px;top:6px;width:36px;height:36px;font-size:24px;z-index:3;background:rgba(255,255,255,.85);border-radius:50%}',
     '.left{flex:1.1;background:#111;position:relative;min-height:320px;display:flex;align-items:center;justify-content:center}',
-    '.left img{max-width:100%;max-height:90vh;object-fit:contain;display:block}',
+    '.left img,.left video{max-width:100%;max-height:90vh;object-fit:contain;display:block}',
     '.nav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.85);font-size:18px}',
     '.nav.p{left:8px}.nav.n{right:8px}.cnt{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:12px;background:rgba(0,0,0,.5);border-radius:10px;padding:1px 8px}',
     '.right{flex:1;padding:44px 20px 20px;overflow-y:auto;max-height:90vh}',
@@ -192,7 +214,9 @@
     '.s-off path{fill:#e3e3e3}.s-on path{fill:var(--c)}',
     '.grid{padding:48px 16px 16px;overflow-y:auto;max-height:90vh;width:100%}.grid h4{font-size:16px;margin-bottom:12px}',
     '.grid .g{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.grid .g button{aspect-ratio:1/1;border-radius:6px;overflow:hidden;background:#f3f3f3}',
-    '.grid img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.grid img,.grid video{width:100%;height:100%;object-fit:cover;display:block}.grid .g button{position:relative}',
+    '.play{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);display:block}',
+    '.play:after{content:"";position:absolute;left:8px;top:6px;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent}',
     '.txt{padding:48px 22px 22px;overflow-y:auto;max-height:90vh}.txt h4{font-size:16px;margin-bottom:10px}.txt p{margin-bottom:10px;color:#333;font-size:13px}',
     '@media (max-width:768px){.box{flex-direction:column;overflow-y:auto}.left{min-height:0}.left img{max-height:52vh}.right{max-height:none;padding:16px}.grid .g{grid-template-columns:repeat(3,1fr)}}'
   ].join('');
@@ -217,19 +241,25 @@
   function reviewBody(r) {
     return h('div', { class: 'right' }, [
       h('div', { class: 'rt' }, [stars(r.r, 18), h('span', { text: RT[r.r] || '' })]),
-      h('div', { class: 'meta', text: r.w + ' 님이 작성 | ' + fmtDate(r.d) }),
+      h('div', { class: 'meta', text: who(r) }),
       h('div', { class: 'tx', text: r.c }),
       r.re ? h('div', { class: 'reply' }, [h('b', { text: '판매자 답글' }), r.re]) : null
     ]);
   }
   function openReview(r, idx) {
-    var pics = (r.f || []).map(safeImg).filter(Boolean), i = idx || 0;
+    var pics = media(r), i = idx || 0;
     var frag = document.createDocumentFragment();
     if (pics.length) {
-      var img = h('img', { src: pics[i], alt: '리뷰 사진' });
+      var stage = h('span', { style: 'display:contents' });
       var cnt = h('span', { class: 'cnt', text: (i + 1) + ' / ' + pics.length });
-      var go = function (d) { i = (i + d + pics.length) % pics.length; img.src = pics[i]; cnt.textContent = (i + 1) + ' / ' + pics.length; };
-      frag.appendChild(h('div', { class: 'left' }, [img,
+      var show = function () {
+        var m = pics[i]; stage.textContent = '';
+        stage.appendChild(m.v ? h('video', { src: m.v, poster: m.t || null, controls: 'controls', playsinline: 'playsinline', autoplay: 'autoplay' }) : h('img', { src: m.i, alt: '리뷰 사진' }));
+        cnt.textContent = (i + 1) + ' / ' + pics.length;
+      };
+      var go = function (d) { i = (i + d + pics.length) % pics.length; show(); };
+      show();
+      frag.appendChild(h('div', { class: 'left' }, [stage,
         pics.length > 1 ? h('button', { class: 'nav p', 'aria-label': '이전 사진', text: '\u2039', onclick: function () { go(-1); } }) : null,
         pics.length > 1 ? h('button', { class: 'nav n', 'aria-label': '다음 사진', text: '\u203a', onclick: function () { go(1); } }) : null,
         pics.length > 1 ? cnt : null]));
@@ -240,9 +270,8 @@
   function openGrid(d) {
     var g = h('div', { class: 'g' });
     photoReviews(d).forEach(function (r) {
-      r.f.forEach(function (u, i) {
-        if (!safeImg(u)) return;
-        g.appendChild(h('button', { 'aria-label': '리뷰 사진 보기', onclick: function () { openReview(r, i); } }, [h('img', { src: u, loading: 'lazy', alt: '' })]));
+      media(r).forEach(function (m, i) {
+        g.appendChild(h('button', { 'aria-label': '리뷰 사진 보기', onclick: function () { openReview(r, i); } }, [pic(m), m.v ? h('span', { class: 'play' }) : null]));
       });
     });
     openModal(h('div', { class: 'grid' }, [h('h4', { text: CFG.photoTitle + ' (' + num(d.photo_count) + ')' }), g]));
@@ -257,9 +286,9 @@
   }
   function policyBtn() { return h('button', { class: 'policy', text: '리뷰 게시·운영 정책 안내', onclick: openPolicy }); }
   function thumb(r, i, withCap) {
-    var u = safeImg(r.f[i || 0]); if (!u) return null;
-    return h('button', { class: 'thumb', 'aria-label': '리뷰 사진 보기', onclick: function () { openReview(r, i || 0); } }, [
-      h('img', { src: u, loading: 'lazy', alt: '' }),
+    var m = media(r)[i || 0]; if (!m) return null;
+    return h('button', { class: 'thumb', 'aria-label': m.v ? '리뷰 영상 보기' : '리뷰 사진 보기', onclick: function () { openReview(r, i || 0); } }, [
+      pic(m), m.v ? h('span', { class: 'play' }) : null,
       withCap ? h('span', { class: 'cap' }, [h('span', { class: 'rt' }, [stars(r.r, 12), String(r.r)]), h('p', { text: r.c })]) : null
     ]);
   }
@@ -279,8 +308,8 @@
 
   /* ---------- 위젯: 베스트 리뷰 ---------- */
   function renderBest(root, d, el) {
-    var list = d.reviews.filter(function (r) { return r.b && r.f; }).sort(function (a, b) { return a.b - b.b; });
-    if (list.length < 4) list = list.concat(photoReviews(d).filter(function (r) { return list.indexOf(r) < 0; })).slice(0, 12);
+    var list = d.reviews.filter(function (r) { return r.b && hasMedia(r); }).sort(function (a, b) { return a.b - b.b; });
+    if (list.length < 4) list = list.concat(photoReviews(d).filter(function (r) { return list.indexOf(r) < 0; })).slice(0, 40);
     if (!list.length) return;
     var per = window.matchMedia('(max-width:768px)').matches ? 4 : 4, page = 1, pages = Math.ceil(list.length / per);
     var cards = h('div', { class: 'cards' }), pager = h('div', { class: 'pager' });
@@ -288,7 +317,7 @@
       cards.textContent = ''; pager.textContent = '';
       list.slice((page - 1) * per, page * per).forEach(function (r) {
         cards.appendChild(h('button', { class: 'card', onclick: function () { openReview(r, 0); } }, [
-          h('div', { class: 'ph' }, [h('img', { src: safeImg(r.f[0]), loading: 'lazy', alt: '' })]),
+          h('div', { class: 'ph' }, [pic(media(r)[0]), media(r)[0].v ? h('span', { class: 'play' }) : null]),
           h('div', { class: 'bd' }, [h('div', { class: 'pn', text: d.name }), h('div', { class: 'rt' }, [stars(r.r, 13), String(r.r)]), h('div', { class: 'tx', text: r.c })])
         ]));
       });
@@ -329,14 +358,14 @@
         requestAnimationFrame(function () { if (tx.scrollHeight <= tx.clientHeight + 2) { tx.classList.remove('clamp'); more.remove(); } });
       }
       var pics = null;
-      if (r.f) { pics = h('div', { class: 'pics' }); r.f.forEach(function (u, i) { var t = thumb(r, i); if (t) pics.appendChild(t); }); }
+      if (hasMedia(r)) { pics = h('div', { class: 'pics' }); media(r).forEach(function (m, i) { var t = thumb(r, i); if (t) pics.appendChild(t); }); }
       return h('div', { class: 'item' }, [
         r.p ? h('span', { class: 'badge', text: '베스트리뷰' }) : null,
-        h('div', { class: 'hd' }, [stars(r.r, 18), h('b', { text: RT[r.r] || '' }), h('span', { class: 'meta', text: r.w + ' 님이 작성 | ' + fmtDate(r.d) })]),
+        h('div', { class: 'hd' }, [stars(r.r, 18), h('b', { text: RT[r.r] || '' }), h('span', { class: 'meta', text: who(r) })]),
         r.o ? h('div', { class: 'opt', text: '구매 옵션: ' + r.o }) : null,
         tx, more, pics,
         r.np ? h('span', { class: 'np', text: '네이버페이 구매평' }) : null,
-        r.src ? h('span', { class: 'np', text: r.src + ' 구매 후기' }) : null,
+        r.src ? h('span', { class: 'np', text: srcLabel(r.src) }) : null,
         r.re ? h('div', { class: 'reply' }, [h('b', { text: '판매자 답글' }), r.re]) : null
       ]);
     }
