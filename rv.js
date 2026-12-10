@@ -336,6 +336,7 @@
         r.o ? h('div', { class: 'opt', text: '구매 옵션: ' + r.o }) : null,
         tx, more, pics,
         r.np ? h('span', { class: 'np', text: '네이버페이 구매평' }) : null,
+        r.src ? h('span', { class: 'np', text: r.src + ' 구매 후기' }) : null,
         r.re ? h('div', { class: 'reply' }, [h('b', { text: '판매자 답글' }), r.re]) : null
       ]);
     }
