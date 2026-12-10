@@ -80,6 +80,7 @@
 
   /* ---------- 데이터 ---------- */
   var cache = {};
+  var HAS_ADDED = false; // 쇼핑몰이 직접 옮겨 등록한 후기가 있는지
   function load(no) {
     if (!cache[no]) {
       var bucket = Math.floor(Date.now() / 600000); // 10분 단위 캐시
@@ -88,6 +89,7 @@
         .then(function (d) {
           var hide = {}; (d.hidden || []).forEach(function (n) { hide[n] = 1; });
           d.reviews = (d.reviews || []).filter(function (r) { return !hide[r.n]; });
+          if (d.reviews.some(function (r) { return r.x; })) HAS_ADDED = true;
           return d;
         });
     }
@@ -285,6 +287,7 @@
     openModal(h('div', { class: 'txt' }, [
       h('h4', { text: '리뷰 게시·운영 정책 안내' }),
       h('p', { text: '수집: 쇼핑몰 상품 사용후기 게시판에 등록된 리뷰와 네이버페이 구매평을 함께 보여 드립니다.' }),
+      HAS_ADDED ? h('p', { text: '쇼핑몰 등록 후기: 일부 후기는 쇼핑몰 운영자가 다른 경로로 받은 후기를 직접 옮겨 등록한 것입니다.' }) : null,
       h('p', { text: '정렬 기준: 추천순은 쇼핑몰이 고른 베스트리뷰, 사진이 있는 리뷰, 내용이 충실한 리뷰, 최근 작성 순으로 정렬합니다. 최신순은 작성일 순, 평점순은 별점이 높은 순입니다. "포토 리뷰 먼저 보기"를 켜면 사진이 있는 리뷰가 먼저 나옵니다.' }),
       h('p', { text: '비공개 및 삭제 기준: 욕설·비방, 광고성 내용, 상품과 무관한 내용, 허위·비방·조작된 내용, 음란·불법 정보, 타인의 권리를 침해하는 내용이 리뷰에 포함된 경우, 그리고 쇼핑몰의 리뷰 운영 정책 위반 시 사전 통보 없이 비공개 또는 삭제 처리될 수 있습니다.' })
     ]));
