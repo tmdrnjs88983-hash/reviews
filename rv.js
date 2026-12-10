@@ -115,7 +115,10 @@
       return byDate(a, b);
     };
     arr.sort(cmp);
-    if (photoFirst) arr = arr.filter(hasMedia).concat(arr.filter(function (r) { return !hasMedia(r); }));
+    if (photoFirst) {
+      var isTop = function (r) { return mode !== 'date' && mode !== 'rating' && r.p; }; // 상단 고정은 추천순에서 항상 맨 위
+      arr = arr.filter(isTop).concat(arr.filter(function (r) { return !isTop(r) && hasMedia(r); }), arr.filter(function (r) { return !isTop(r) && !hasMedia(r); }));
+    }
     return arr;
   }
   function photoReviews(d) { return sorted(d.reviews.filter(hasMedia), 'rec'); }
