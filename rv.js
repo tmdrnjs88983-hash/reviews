@@ -117,6 +117,11 @@
     return arr;
   }
   function photoReviews(d) { return sorted(d.reviews.filter(hasMedia), 'rec'); }
+  /* '베스트' 자리에 쓸 사진 후기: 직접 고정·지정한 것과 별점 4점 이상 */
+  function bestPhotos(d) {
+    var all = photoReviews(d), top = all.filter(function (r) { return r.p || r.b || r.r >= 4; });
+    return top.length ? top : all;
+  }
 
   /* ---------- 스타일 ---------- */
   var CSS = [
@@ -295,7 +300,7 @@
 
   /* ---------- 위젯: 미니 포토 ---------- */
   function renderMini(root, d) {
-    var pr = photoReviews(d);
+    var pr = bestPhotos(d);
     var strip = h('div', { class: 'strip' });
     pr.slice(0, 12).forEach(function (r) { strip.appendChild(thumb(r, 0)); });
     root.appendChild(h('div', { class: 'mini' }, [
@@ -309,7 +314,7 @@
   /* ---------- 위젯: 베스트 리뷰 ---------- */
   function renderBest(root, d, el) {
     var list = d.reviews.filter(function (r) { return r.b && hasMedia(r); }).sort(function (a, b) { return a.b - b.b; });
-    if (list.length < 4) list = list.concat(photoReviews(d).filter(function (r) { return list.indexOf(r) < 0; })).slice(0, 40);
+    if (list.length < 4) list = list.concat(bestPhotos(d).filter(function (r) { return list.indexOf(r) < 0; })).slice(0, 40);
     if (!list.length) return;
     var per = window.matchMedia('(max-width:768px)').matches ? 4 : 4, page = 1, pages = Math.ceil(list.length / per);
     var cards = h('div', { class: 'cards' }), pager = h('div', { class: 'pager' });
